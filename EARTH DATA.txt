@@ -1,2 +1,3 @@
-kullanici_adi
-sifre
+[earthdata]
+kullanici_adi = kullanici_adi
+sifre = sifre
