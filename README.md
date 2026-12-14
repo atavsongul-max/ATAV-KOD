@@ -29,14 +29,27 @@ noktalarınızın üzerinden geçen en yeni NASA EMIT sahnesini bulur ve indirir
 ürün menüsünden seçtiğiniz ürün için (L2A Yansıma / L2B Mineraloji / L1B Radyans).
 
 Bu, NASA Earthdata hesabı gerektirir. Hesabınızı script ile **aynı klasöre**
-`EARTH DATA.txt` (veya `earthdata.txt`) olarak kaydedin:
+`EARTH DATA.txt` (veya `earthdata.txt`) olarak kaydedin. Üç biçim de kabul edilir:
 
+INI biçimi (önerilen):
+```
+[earthdata]
+kullanici_adi = sizin_adiniz
+sifre = sizin_sifreniz
+```
+
+veya düz iki satır (1. satır kullanıcı adı, 2. satır şifre):
 ```
 kullanici_adi
 sifre
 ```
 
-- 1. satır: Earthdata kullanıcı adınız, 2. satır: şifreniz
+veya `anahtar = değer` satırları:
+```
+kullanici_adi = sizin_adiniz
+sifre = sizin_sifreniz
+```
+
 - Hesap yoksa ücretsiz açın: https://urs.earthdata.nasa.gov
 - Şifreniz ekrana yazdırılmaz, yalnızca NASA'ya giriş için kullanılır
 - Sahne dosyaları 1–2 GB olabilir; "yalnızca bağlantılar listelensin mi?" sorusuna

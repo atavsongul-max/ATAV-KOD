@@ -30,6 +30,71 @@ from collections import defaultdict
 
 from openpyxl import Workbook, load_workbook
 
+from pathlib import Path
+from configparser import ConfigParser, Error as ConfigError
+
+HESAP_DOSYASI = Path(__file__).resolve().parent / "EARTH DATA.TXT"
+HESAPLAR = ConfigParser(interpolation=None)
+
+
+def hesap_dosyasi_bul():
+    """Script ile aynı klasörde EARTH DATA.TXT / earthdata.txt gibi dosyayı arar."""
+    klasor = Path(__file__).resolve().parent
+    for ad in ("EARTH DATA.TXT", "EARTH DATA.txt", "earthdata.txt", "earth_data.txt"):
+        y = klasor / ad
+        if y.is_file():
+            return y
+    try:
+        for y in sorted(klasor.glob("earthdata*.txt")):
+            return y
+    except OSError:
+        pass
+    return HESAP_DOSYASI
+
+
+def hesaplari_oku(yol=None):
+    """Hesap dosyasını okur. INI bölümü yoksa düz biçimi de kabul eder:
+    1. satır kullanıcı adı, 2. satır şifre; ya da 'kullanici_adi=...' / 'sifre=...' satırları."""
+    yol = Path(yol) if yol else hesap_dosyasi_bul()
+    HESAPLAR.clear()
+    try:
+        with yol.open(encoding="utf-8-sig") as f:
+            HESAPLAR.read_file(f)
+    except ConfigError:
+        with yol.open(encoding="utf-8-sig") as f:
+            satirlar = [s.strip().strip('"').strip("'")
+                        for s in f.read().splitlines() if s.strip()]
+        anahtarlar = {"kullaniciadi": "kullanici_adi", "kullanici": "kullanici_adi",
+                      "username": "kullanici_adi", "user": "kullanici_adi",
+                      "sifre": "sifre", "password": "sifre", "pass": "sifre", "parola": "sifre"}
+        degerler = {}
+        for sat in satirlar:
+            ayrac = "=" if "=" in sat else (":" if ":" in sat else None)
+            if ayrac:
+                anahtar, deger = sat.split(ayrac, 1)
+                t = norm(anahtar)
+                if t in anahtarlar and anahtarlar[t] not in degerler:
+                    degerler[anahtarlar[t]] = deger.strip().strip('"').strip("'")
+                continue
+            if "kullanici_adi" not in degerler:
+                degerler["kullanici_adi"] = sat
+            elif "sifre" not in degerler:
+                degerler["sifre"] = sat
+        if degerler:
+            HESAPLAR["earthdata"] = degerler
+    return HESAPLAR
+
+
+def hesap_al(site):
+    return dict(HESAPLAR[site]) if HESAPLAR.has_section(site) else {}
+
+
+def _kimlik_parola(d):
+    u = next((d[k] for k in ("kullanici_adi", "kullanici", "username", "user")
+              if d.get(k)), None)
+    p = next((d[k] for k in ("sifre", "password", "pass", "parola") if d.get(k)), None)
+    return u, p
+
 ZAMAN_ASIMI = 60
 BEKLEME = 0.3
 HEADERS = {"User-Agent": "isin-verisi-cek/1.0"}
@@ -175,53 +240,24 @@ EMIT_URUNLER = [
 ]
 
 
-def earthdata_dosyasi_bul():
-    """Script ile aynı klasörde earthdata.txt / EARTH DATA.txt gibi dosyayı arar."""
-    klasor = os.path.dirname(os.path.abspath(__file__))
-    try:
-        adlar = os.listdir(klasor)
-    except OSError:
-        return None
-    for ad in adlar:
-        sade = ad.lower().replace(" ", "").replace("_", "")
-        if sade.startswith("earthdata") and sade.endswith(".txt"):
-            return os.path.join(klasor, ad)
-    return None
-
-
 def earthdata_giris():
-    """Giriş dosyasını okur: 1. satır kullanıcı adı, 2. satır şifre; ya da
-    'kullanici_adi=...' / 'sifre=...' biçiminde satırlar.
+    """HESAPLAR'dan Earthdata kullanıcı adı ve şifresini bulur.
+    Önce [earthdata] bölümüne, yoksa kullanıcı adı + şifre içeren ilk bölüme bakar.
     Döner: (kullanıcı, şifre, dosya yolu) veya (None, None, dosya yolu)."""
-    yol = earthdata_dosyasi_bul()
-    if not yol:
-        return None, None, None
-    anahtarlar = {"kullaniciadi": "u", "kullanici": "u", "username": "u", "user": "u",
-                  "sifre": "p", "password": "p", "pass": "p", "parola": "p"}
-    u, p = None, None
+    yol = str(hesap_dosyasi_bul())
     try:
-        with open(yol, "r", encoding="utf-8-sig") as f:
-            satirlar = [s.strip().strip('"').strip("'")
-                        for s in f.read().splitlines() if s.strip()]
-    except OSError:
-        return None, None, yol
-    for sat in satirlar:
-        ayrac = "=" if "=" in sat else (":" if ":" in sat else None)
-        if ayrac:
-            anahtar, deger = sat.split(ayrac, 1)
-            deger = deger.strip().strip('"').strip("'")
-            t = norm(anahtar)
-            if t in anahtarlar:
-                if anahtarlar[t] == "u" and u is None:
-                    u = deger
-                elif anahtarlar[t] == "p" and p is None:
-                    p = deger
-                continue
-        if u is None:
-            u = sat
-        elif p is None:
-            p = sat
-    return (u if u else None), (p if p else None), yol
+        hesaplari_oku()
+    except (OSError, UnicodeError):
+        return None, None, None
+    adaylar = [hesap_al("earthdata")]
+    for site in HESAPLAR.sections():
+        if site != "earthdata":
+            adaylar.append(hesap_al(site))
+    for d in adaylar:
+        u, p = _kimlik_parola(d)
+        if u and p:
+            return u, p, yol
+    return None, None, yol
 
 
 def netrc_yaz(kullanici, sifre):
@@ -771,6 +807,15 @@ def main():
     ap.add_argument("--emit-liste", action="store_true",
                     help="EMIT dosyalarını indirmeden yalnızca bağlantıları listele")
     a = ap.parse_args()
+
+    try:
+        hesaplari_oku()
+        print(f"Hesap dosyası okundu: {len(HESAPLAR.sections())} kaynak.")
+    except FileNotFoundError:
+        print("EARTH DATA.TXT bulunamadı; açık API verileriyle devam ediliyor.")
+    except (OSError, UnicodeError, ConfigError):
+        HESAPLAR.clear()
+        print("Hesap dosyası okunamadı; biçimini kontrol edin.")
 
     girdi = a.girdi or dosya_sec()
     if not girdi or not os.path.isfile(girdi):
