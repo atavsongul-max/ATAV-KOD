@@ -1,6 +1,6 @@
 # ATAV-KOD
 
-Koordinatlara göre çevresel veri çeken Python araçları.
+Koordinatlara göre çevresel ve jeofizik veri çeken Python araçları.
 
 ## isin_verisi_cek_secmeli.py
 
@@ -43,3 +43,26 @@ sifre
   **e** derseniz dosya indirilmez, indirme bağlantıları Excel'e yazılır
 
 Komut satırından: `python isin_verisi_cek_secmeli.py --emit-urun 1 --emit-liste`
+
+## gravite_anomali_cek.py
+
+Excel'deki koordinatlar için **EGM2008 gravite anomalisi** çeker (BGI'nin
+"EGM2008 anomaly maps visualization" aracının kullandığı modelin aynısı;
+veriler ICGEM – GFZ Potsdam hesaplama servisinden alınır):
+
+- Serbest hava anomalisi (mGal) — ICGEM servisi, model menülü (EGM2008, EIGEN-6C4, XGM2019e, GECO)
+- Rakım (Open-Meteo) ve bununla yaklaşık **Bouguer anomalisi** (düzlem levha, 2.67 g/cm³)
+- Sonuçlar Excel'in yanındaki `<excel adı>_gravite` KLASÖRÜNE yazılır:
+  `gravite_sonuc.xlsx`, `gravite_sonuc.csv`, `icgem_ham_yanit.txt`,
+  `icgem_gonderilen_noktalar.txt`
+
+```bash
+python gravite_anomali_cek.py
+```
+
+Girdi biçimi `isin_verisi_cek_secmeli.py` ile aynıdır (UTM Doğu/Kuzey veya
+Enlem/Boylam sütunları; sistem ve zon menüden seçilir veya dosyadan okunur).
+
+Not: ICGEM servisi ücretsizdir, hesap gerektirmez. Servis adresi veya form
+alanları değişirse scriptin başındaki `ICGEM_URLLERI` listesini güncelleyin;
+hata durumunda script tarayıcıda açılacak adresi de yazar.
